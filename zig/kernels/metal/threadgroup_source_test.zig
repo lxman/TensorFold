@@ -227,3 +227,17 @@ test "Nemotron routed expert_up, expert_down, and nemotron_experts share rowdot.
     try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(std.testing.io, "zig/kernels/metal/nemotron/expert_up.metal", .{}));
     try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(std.testing.io, "zig/kernels/metal/nemotron/expert_down.metal", .{}));
 }
+
+test "Gemma 4 fused lane projection folds into core without duplicate file" {
+    const core_lane = @embedFile("core/lane_projection.metal");
+    for ([_][]const u8{
+        "#ifdef TF_FUSED",
+        "#ifdef TF_EPILOGUE",
+        "#ifndef TF_TPT",
+        "#if TF_INLINE_SUMS",
+        "#if TF_ROW_BLOCKS",
+    }) |tok| {
+        try std.testing.expect(std.mem.indexOf(u8, core_lane, tok) != null);
+    }
+    try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(std.testing.io, "zig/kernels/metal/gemma4/lane_projection.metal", .{}));
+}
