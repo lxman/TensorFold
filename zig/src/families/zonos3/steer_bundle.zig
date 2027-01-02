@@ -1,5 +1,7 @@
 //! A steering bundle (the reference's --steer-bundle file and its direction sets) and a request's controls resolved.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.BadSteerBundle);
 const cfg = @import("config.zig");
 const npy = @import("npy.zig");
 const steering = @import("steering.zig");
@@ -77,11 +79,7 @@ fn interp(x: f64, xs: []const f64, ys: []const f64) f64 {
 }
 
 fn number(v: std.json.Value) ?f64 {
-    return switch (v) {
-        .float => |f| f,
-        .integer => |n| @floatFromInt(n),
-        else => null,
-    };
+    return read.float(v) catch null;
 }
 
 fn field(o: std.json.ObjectMap, name: []const u8, comptime tag: std.meta.Tag(std.json.Value)) !@FieldType(std.json.Value, @tagName(tag)) {

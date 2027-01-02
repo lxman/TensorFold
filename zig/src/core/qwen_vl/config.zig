@@ -1,5 +1,7 @@
 //! A Qwen-VL checkpoint's image settings: its tower's shape, the image marker ids and the image processor's bounds.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.VisionConfig);
 
 pub const Error = error{ OutOfMemory, VisionConfig };
 
@@ -167,17 +169,11 @@ pub const Config = struct {
 };
 
 fn positive(v: ?std.json.Value) Error!u32 {
-    const x = v orelse return error.VisionConfig;
-    if (x != .integer or x.integer <= 0 or x.integer > std.math.maxInt(u32)) return error.VisionConfig;
-    return @intCast(x.integer);
+    return read.intValue(u32, v orelse return error.VisionConfig, config_fields.positive_u32);
 }
 
 fn number(v: std.json.Value) ?f64 {
-    return switch (v) {
-        .float => |f| f,
-        .integer => |i| @floatFromInt(i),
-        else => null,
-    };
+    return read.float(v) catch null;
 }
 
 /// The 27B's own files, trimmed: its vision_config, marker ids and image processor.

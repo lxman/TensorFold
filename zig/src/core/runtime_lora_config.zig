@@ -1,5 +1,7 @@
 //! Strict scalar-rank PEFT LoRA configuration, including target-module admission.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.InvalidAdapterConfig);
 
 pub const Config = struct {
     rank: usize,
@@ -33,16 +35,11 @@ pub const Config = struct {
 };
 
 fn number(v: ?std.json.Value) ?f64 {
-    return switch (v orelse return null) {
-        .integer => |i| @floatFromInt(i),
-        .float => |f| f,
-        else => null,
-    };
+    return read.float(v orelse return null) catch null;
 }
 
 fn enabled(o: std.json.ObjectMap, key: []const u8) bool {
-    const value = o.get(key) orelse return false;
-    return value == .bool and value.bool;
+    return read.optFlag(o, key, .absent, false) catch false;
 }
 
 fn nonEmpty(o: std.json.ObjectMap, key: []const u8) bool {

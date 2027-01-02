@@ -1,5 +1,7 @@
 //! cluster.json (tensorfold-cluster/1): nodes, transport (mcdma or tcp), links, per model its layout and budgets.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.BadConfig);
 const fabric = @import("fabric");
 const node = @import("node.zig");
 const plan = @import("plan.zig");
@@ -540,12 +542,7 @@ fn str(v: ?Value) ?[]const u8 {
 }
 
 fn num(v: ?Value) ?f64 {
-    const x = v orelse return null;
-    return switch (x) {
-        .integer => |i| @floatFromInt(i),
-        .float => |f| f,
-        else => null,
-    };
+    return read.float(v orelse return null) catch null;
 }
 
 test {

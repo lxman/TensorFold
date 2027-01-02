@@ -1,5 +1,7 @@
 //! `tensorfold log`: reads the journal's or request log's kept files oldest first; never writes, locks or truncates.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.BadJournal);
 const show = @import("journal_show.zig");
 const term = @import("term_text.zig");
 const Allocator = std.mem.Allocator;
@@ -397,9 +399,8 @@ pub fn optInt(out: *Writer, v: ?i64) !void {
 }
 
 pub fn str(v: Value, key: []const u8) ?[]const u8 {
-    if (v != .object) return null;
-    const f = v.object.get(key) orelse return null;
-    return if (f == .string) f.string else null;
+    const o = read.object(v) catch return null;
+    return read.optString(o, key);
 }
 
 pub fn int(v: Value, key: []const u8) ?i64 {
@@ -413,13 +414,8 @@ pub fn int(v: Value, key: []const u8) ?i64 {
 }
 
 pub fn num(v: Value, key: []const u8) ?f64 {
-    if (v != .object) return null;
-    const f = v.object.get(key) orelse return null;
-    return switch (f) {
-        .integer => |n| @floatFromInt(n),
-        .float => |x| x,
-        else => null,
-    };
+    const o = read.object(v) catch return null;
+    return read.maybeFloat(o, key, .absent) catch null;
 }
 
 /// The measures `line` and `show` read, which a request-log reply record nests under `usage` and `timings`.

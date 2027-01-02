@@ -1,5 +1,7 @@
 //! Clean-room Phase-1 text-only routing and bounds checks for MiniCPM-o 5.5 checkpoints on Qwen3.5-MoE backbones.
 const std = @import("std");
+const config_fields = @import("config_fields");
+const read = config_fields.Family(error.InvalidMiniCpmOConfig);
 
 pub const Error = error{
     NotMiniCpmO,
@@ -128,15 +130,12 @@ pub fn resolveTextRoute(root: std.json.ObjectMap) Error!TextRoute {
     const has_llm = if (root.get("llm_config")) |v| v != .null else false;
     const has_text = if (root.get("text_config")) |v| v != .null else false;
     if (has_llm and has_text) return error.InvalidMiniCpmOConfig;
-    const tower: std.json.ObjectMap = if (has_llm) blk: {
-        const v = root.get("llm_config").?;
-        if (v != .object) return error.InvalidMiniCpmOConfig;
-        break :blk v.object;
-    } else if (has_text) blk: {
-        const v = root.get("text_config").?;
-        if (v != .object) return error.InvalidMiniCpmOConfig;
-        break :blk v.object;
-    } else root;
+    const tower: std.json.ObjectMap = if (has_llm)
+        try read.object(root.get("llm_config").?)
+    else if (has_text)
+        try read.object(root.get("text_config").?)
+    else
+        root;
     const nested = has_llm or has_text;
     const root_tmt = if (root.get("text_model_type")) |v| blk: {
         if (v != .string) return error.UnsupportedMiniCpmOTextBackbone;
@@ -169,16 +168,11 @@ fn isSupportedTextBackbone(name: []const u8, nested: bool) bool {
 }
 
 fn optionalBool(o: std.json.ObjectMap, key: []const u8, fallback: bool) Error!bool {
-    const v = o.get(key) orelse return fallback;
-    if (v == .null) return fallback;
-    if (v != .bool) return error.InvalidMiniCpmOConfig;
-    return v.bool;
+    return read.optFlag(o, key, .absent, fallback);
 }
 
 fn posInt(o: std.json.ObjectMap, key: []const u8) Error!usize {
-    const v = o.get(key) orelse return error.InvalidMiniCpmOConfig;
-    if (v != .integer or v.integer < 1 or v.integer > std.math.maxInt(u32)) return error.InvalidMiniCpmOConfig;
-    return @intCast(v.integer);
+    return read.int(usize, o, key, config_fields.positive_u32);
 }
 
 fn validateGeometry(t: std.json.ObjectMap) Error!void {
